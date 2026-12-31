@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#04070f" />
+  <meta name="description" content="New Year show — новогодние часы с праздничным сюрпризом в полночь." />
+  <link rel="shortcut icon" href="./assets/favicon.ico" type="image/x-icon" />
+  <link rel="stylesheet" href="./style.css" />
+  <title>New Year show — новогодние часы</title>
+</head>
+
+<body id="forSurprize" class="everyday">
+
+  <!-- ===== ФОНОВЫЕ СЛОИ (декоративные, не перехватывают клики) ===== -->
+  <div class="bg" aria-hidden="true">
+    <div class="bg-stars"></div>
+    <!-- Гифка с салютом: плавно проявляется в новогоднем режиме -->
+    <div class="bg-fireworks"></div>
+    <!-- Снежинки: создаются в script.js -->
+    <div class="bg-snow"></div>
+    <div class="bg-vignette"></div>
+  </div>
+
+  <!-- ===== ВЕРХНЯЯ ПАНЕЛЬ ===== -->
+  <header class="topbar">
+    <!-- Ссылка на инструкцию -->
+    <a class="icon-btn" href="./instruction.html" target="_blank" rel="noopener noreferrer"
+       title="Инструкция" aria-label="Открыть инструкцию">?</a>
+
+    <!-- Переключатель звука -->
+    <button class="icon-btn" id="soundToggle" type="button" aria-pressed="true"
+            title="Выключить звук" aria-label="Переключить звук">🔊</button>
+  </header>
+
+  <!-- ===== ОСНОВНАЯ СЦЕНА: часы + электронное табло ===== -->
+  <main class="stage">
+    <!-- Сюда script.js вставит часы и электронный циферблат -->
+    <div class="clock-slot" id="clockSlot"></div>
+  </main>
+
+  <!-- ===== ПОЗДРАВЛЕНИЕ (появляется в новогоднюю ночь) ===== -->
+  <div class="congratulation" id="congratulation" role="status" aria-live="polite">
+    С Новым Годом!
+    <span class="congratulation__sub">New Year show</span>
+  </div>
+
+  <!-- ===== ПОДСКАЗКА (исчезает после первого касания) ===== -->
+  <p class="hint" id="hint">Нажмите в любом месте, чтобы включить звук</p>
+
+  <!-- ===== АУДИО (файлы не меняем) ===== -->
+  <audio id="tickSound" src="./assets/tik-tik.mp3" preload="auto"></audio>
+  <audio id="greetingSound" src="./assets/songs.mp3" preload="auto"></audio>
+
+  <script src="./script.js"></script>
+</body>
+
+</html>
