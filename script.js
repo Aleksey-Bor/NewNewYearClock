@@ -184,13 +184,20 @@
 
   // Плавно поворачивает стрелки (учитывает миллисекунды — ход без рывков)
   function renderHands(now) {
+    // Секунды с миллисекундами: 0…59.999
     const seconds = now.getSeconds() + now.getMilliseconds() / 1000;
+
+    // Минуты с дробной частью: 0…59.99
     const minutes = now.getMinutes() + seconds / 60;
+
+    // Часы (12-часовой формат) с дробной частью: 0…11.99
     const hours = (now.getHours() % 12) + minutes / 60;
 
-    pivots.seconds.style.setProperty("--angle", seconds * 6 + "deg");
-    pivots.minutes.style.setProperty("--angle", minutes * 6 + "deg");
-    pivots.hours.style.setProperty("--angle", hours * 30 + "deg");
+    // ВАЖНО: −90° компенсирует горизонтальное положение стрелок в CSS.
+    // Без этого сдвига стрелки указывали на 3 часа при «нулевом» угле.
+    pivots.seconds.style.setProperty("--angle", seconds * 6 - 90 + "deg");
+    pivots.minutes.style.setProperty("--angle", minutes * 6 - 90 + "deg");
+    pivots.hours.style.setProperty("--angle", hours * 30 - 90 + "deg");
   }
 
   // Обновляет электронное табло и дату
@@ -296,22 +303,29 @@
 
   /* ============================ НОВОГОДНИЙ РЕЖИМ ========================= */
 
-  // Проверяет, не наступил ли Новый год, и включает/выключает праздник
-  function updateNewYearMode(now) {
-    const isNewYear =
-      now.getMonth() === 0 &&          // январь
-      now.getDate() === 1 &&           // 1-е число
-      now.getHours() === 0 &&          // полночь
-      now.getMinutes() <= NEW_YEAR_LAST_MINUTE;
+  // Окно Нового года: 1 января, 00:00:00 – 00:05:59 по локальному времени
+  // устройства. Срабатывает каждую новогоднюю ночь (31 декабря → 1 января).
+  function isNewYearWindow(now) {
+    return (
+      now.getMonth() === 0 &&                    // январь (в JS месяцы с нуля)
+      now.getDate() === 1 &&                     // 1-е число
+      now.getHours() === 0 &&                    // час 00 — полночь
+      now.getMinutes() <= NEW_YEAR_LAST_MINUTE   // 00:00 … 00:05
+    );
+  }
 
-    if (isNewYear && !state.festive) {
-      // Праздник начинается
+  // Включает/выключает праздничный режим по текущему времени
+  function updateNewYearMode(now) {
+    const inWindow = isNewYearWindow(now);
+
+    if (inWindow && !state.festive) {
+      // Праздник только что начался (или приложение открыто уже в окне)
       state.festive = true;
       bodyEl.classList.add("festive");
       bodyEl.classList.remove("everyday");
-      playGreeting();
-    } else if (!isNewYear && state.festive) {
-      // Праздник закончился
+      playGreeting(); // сработает, если звук разблокирован
+    } else if (!inWindow && state.festive) {
+      // Праздник закончился (прошло 00:06)
       state.festive = false;
       bodyEl.classList.remove("festive");
       bodyEl.classList.add("everyday");
@@ -352,28 +366,40 @@
     layer.appendChild(fragment);
   }
 
-  /* ============================ ГЛАВНЫЙ ЦИКЛ ============================= */
+  /* ===================== ТИК ОДИН РАЗ В СЕКУНДУ ========================== */
 
-  // Кадр анимации: стрелки — каждый кадр, табло и звук — раз в секунду
-  function frame() {
-    const now = new Date();
-
+  // Обновляет всё, что зависит от текущего времени.
+  // Вызывается из трёх мест:
+  //   — rAF (плавные стрелки, каждый кадр);
+  //   — setInterval раз в секунду (страховка для фоновых вкладок);
+  //   — visibilitychange (мгновенный догон при возврате на вкладку).
+  // Дублирование безопасно: табло/звук/Новый год срабатывают только при
+  // фактической смене секунды (guard по state.lastSecond).
+  function tick(now) {
+    // Стрелки обновляем каждый вызов — ход плавный
     renderHands(now);
 
     const currentSecond = now.getSeconds();
+
+    // А вот табло, звук и проверку Нового года — только при смене секунды
     if (currentSecond !== state.lastSecond) {
       state.lastSecond = currentSecond;
       renderDigital(now);
       playTick();
       updateNewYearMode(now);
     }
+  }
 
+  /* ============================ ГЛАВНЫЙ ЦИКЛ ============================= */
+
+  function frame() {
+    tick(new Date());
     window.requestAnimationFrame(frame);
   }
 
   /* ============================ СТАРТ ПРИЛОЖЕНИЯ ========================= */
 
-  // Слушатели первого жеста (клик, касание, клавиша)
+  // Слушатели первого жеста (клик, касание, клавиша) — разблокировка звука
   function bindFirstGesture() {
     function onFirstGesture() {
       unlockAudio();
@@ -410,6 +436,19 @@
 
     // Запускаем плавную анимацию стрелок
     window.requestAnimationFrame(frame);
+
+    // Страховка: в фоновой вкладке rAF может «засыпать»,
+    // а setInterval всё равно срабатывает (с ограничением ~1 сек).
+    // Это гарантирует, что в полночь праздничный режим и музыка
+    // включатся, даже если вкладка была свёрнута.
+    window.setInterval(function () {
+      tick(new Date());
+    }, 1000);
+
+    // При возврате на вкладку — мгновенно догоняем время
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) tick(new Date());
+    });
   }
 
   // Запуск после загрузки DOM
