@@ -14,50 +14,47 @@
           startNewYearShow(минуты)  — запустить шоу вручную
           stopNewYearShow()         — остановить досрочно
           NYSHOW.debug()            — вывести состояние в консоль
+     7. НЕ ДАЁТ ЭКРАНУ УСТРОЙСТВА ВЫКЛЮЧАТЬСЯ (Screen Wake Lock API) и
+        приглушает интерфейс при бездействии (визуальный оверлей).
    ========================================================================== */
 
 (function () {
   /* ============================ КОНФИГУРАЦИЯ ============================== */
 
-  // Ссылка, «спрятанная» за названием бренда на циферблате
   const BRAND_URL = "https://www.youtube.com/live/rqdNRrpPXxA?si=9Lif4HY_ajYA8LcV";
-
-  // Часовые цифры, которые рисуем на циферблате
   const HOUR_NUMBERS = [12, 3, 6, 9];
-
-  // Сколько всего рисок по кругу (60 минутных)
   const TICKS_COUNT = 60;
+  const CELEBRATION_SECONDS = 300; // 5 минут
 
-  // Праздничное окно: ровно 5 минут от полуночи (00:00:00 – 00:04:59)
-  const CELEBRATION_SECONDS = 300;
+  // Через сколько миллисекунд бездействия начинать затемнение
+  const IDLE_DIM_DELAY = 30000; // 30 секунд
+
+  // Степень затемнения (0–1). 0.35 = 35% чёрного поверх интерфейса
+  const DIM_OPACITY = 0.35;
 
   /* ============================== DOM-УЗЛЫ =============================== */
 
-  const bodyEl = document.getElementById("forSurprize");          // <body>
-  const clockSlot = document.getElementById("clockSlot");         // контейнер часов
-  const hintEl = document.getElementById("hint");                 // подсказка
-  const soundToggleEl = document.getElementById("soundToggle");   // кнопка звука
-  const tickSound = document.getElementById("tickSound");         // тиканье
-  const greetingSound = document.getElementById("greetingSound"); // поздравление
+  const bodyEl = document.getElementById("forSurprize");
+  const clockSlot = document.getElementById("clockSlot");
+  const hintEl = document.getElementById("hint");
+  const soundToggleEl = document.getElementById("soundToggle");
+  const tickSound = document.getElementById("tickSound");
+  const greetingSound = document.getElementById("greetingSound");
 
   /* ============================== СОСТОЯНИЕ ============================== */
 
   const state = {
-    soundOn: true,       // включён ли звук
-    unlocked: false,     // разрешил ли браузер воспроизведение (после жеста)
-    festive: false,      // активен ли праздничный режим
-    lastSecond: -1,      // последняя отрисованная секунда
-    forcedUntil: 0,      // до какого момента (мс) шоу запущено вручную
-    forcedTimer: null,   // таймер окончания ручного запуска
+    soundOn: true,
+    unlocked: false,
+    festive: false,
+    lastSecond: -1,
+    forcedUntil: 0,
+    forcedTimer: null,
   };
 
-  // Вращающиеся «пивоты» стрелок
   const pivots = { hours: null, minutes: null, seconds: null };
-
-  // Элементы электронного табло
   const digital = { hours: null, minutes: null, seconds: null, date: null };
 
-  // Форматтер даты (создаём один раз)
   let dateFormatter = null;
   try {
     dateFormatter = new Intl.DateTimeFormat("ru-RU", {
@@ -69,14 +66,91 @@
     dateFormatter = null;
   }
 
+  /* ============================ WAKE LOCK ================================ */
+
+  let wakeLock = null; // Текущий WakeLockSentinel
+
+  // Запросить блокировку экрана (не даёт устройству выключить дисплей)
+  async function requestWakeLock() {
+    if (!("wakeLock" in navigator)) {
+      console.warn("⚠️ Screen Wake Lock API не поддерживается этим браузером.");
+      return;
+    }
+
+    try {
+      wakeLock = await navigator.wakeLock.request("screen");
+      console.log("✅ Screen Wake Lock активен — экран не выключится.");
+
+      // Если браузер сам снял блокировку (например, при сворачивании) —
+      // попробуем запросить снова, когда страница вернётся в видимость
+      wakeLock.addEventListener("release", () => {
+        console.log("ℹ️ Screen Wake Lock снят.");
+      });
+    } catch (err) {
+      console.warn("⚠️ Не удалось активировать Screen Wake Lock:", err.message);
+    }
+  }
+
+  // Перезапросить блокировку при возврате на вкладку
+  function handleVisibilityChange() {
+    if (document.visibilityState === "visible") {
+      requestWakeLock();
+    }
+  }
+
+  /* ============================ ЗАТЕМНЕНИЕ =============================== */
+
+  let dimOverlay = null;
+  let dimTimer = null;
+
+  // Создаёт оверлей для визуального затемнения (если ещё не создан)
+  function ensureDimOverlay() {
+    if (dimOverlay) return;
+
+    dimOverlay = document.createElement("div");
+    dimOverlay.className = "dim-overlay";
+    dimOverlay.setAttribute("aria-hidden", "true");
+    document.body.appendChild(dimOverlay);
+
+    // Если пользователь начал взаимодействовать — снимаем затемнение
+    const wake = () => {
+      clearTimeout(dimTimer);
+      undimScreen();
+      scheduleDim();
+    };
+
+    ["pointerdown", "touchstart", "mousemove", "keydown", "scroll"].forEach((evt) => {
+      document.addEventListener(evt, wake, { passive: true });
+    });
+  }
+
+  // Запустить затемнение (плавно)
+  function dimScreen() {
+    if (!dimOverlay) return;
+    if (state.festive) return; // во время шоу не затемняем
+    dimOverlay.classList.add("is-dimmed");
+  }
+
+  // Снять затемнение (плавно)
+  function undimScreen() {
+    if (!dimOverlay) return;
+    dimOverlay.classList.remove("is-dimmed");
+  }
+
+  // Запланировать затемнение через IDLE_DIM_DELAY
+  function scheduleDim() {
+    clearTimeout(dimTimer);
+    dimTimer = setTimeout(() => {
+      dimScreen();
+    }, IDLE_DIM_DELAY);
+  }
+
   /* ============================ ВСПОМОГАТЕЛЬНОЕ ========================== */
 
-  // Двузначное число с ведущим нулём: 7 → "07"
   function pad2(value) {
     return value < 10 ? "0" + value : String(value);
   }
 
-  // Дата в человекочитаемом виде: «Среда, 31 декабря»
   function formatDate(date) {
     if (dateFormatter) {
       const text = dateFormatter.format(date);
@@ -87,7 +161,6 @@
 
   /* ============================== ПОСТРОЕНИЕ ============================= */
 
-  // Создаёт ссылку-бренд «New Year show» (ведёт на праздничную программу)
   function createBrand() {
     const brand = document.createElement("a");
     brand.className = "brand";
@@ -110,7 +183,6 @@
     return brand;
   }
 
-  // Собирает часы и электронное табло, вставляет их в контейнер
   function buildClock() {
     const clock = document.createElement("div");
     clock.className = "clock";
@@ -118,7 +190,6 @@
     const face = document.createElement("div");
     face.className = "clock_face";
 
-    // 60 рисок: каждая пятая — часовая
     for (let i = 0; i < TICKS_COUNT; i++) {
       const tick = document.createElement("span");
       tick.className = i % 5 === 0 ? "tick tick--hour" : "tick";
@@ -126,8 +197,7 @@
       face.appendChild(tick);
     }
 
-    // Цифры 12 / 3 / 6 / 9
-    HOUR_NUMBERS.forEach(function (hour) {
+    HOUR_NUMBERS.forEach((hour) => {
       const number = document.createElement("span");
       number.className = "clock_number";
       number.textContent = String(hour);
@@ -135,17 +205,15 @@
       face.appendChild(number);
     });
 
-    // Бренд-ссылка
     face.appendChild(createBrand());
 
-    // Стрелки: «пивот» в центре + сама стрелка внутри
     const hands = [
       { key: "hours", modifier: "hour" },
       { key: "minutes", modifier: "minute" },
       { key: "seconds", modifier: "second" },
     ];
 
-    hands.forEach(function (item) {
+    hands.forEach((item) => {
       const pivot = document.createElement("div");
       pivot.className = "pivot pivot--" + item.modifier;
 
@@ -157,14 +225,12 @@
       pivots[item.key] = pivot;
     });
 
-    // Центральная ось
     const cap = document.createElement("div");
     cap.className = "clock_cap";
     face.appendChild(cap);
 
     clock.appendChild(face);
 
-    // Электронное табло под часами
     const digitalEl = document.createElement("div");
     digitalEl.className = "digital";
     digitalEl.innerHTML =
@@ -188,19 +254,16 @@
 
   /* ============================ ОТРИСОВКА ВРЕМЕНИ ======================== */
 
-  // Плавно поворачивает стрелки (учитывает миллисекунды — ход без рывков)
   function renderHands(now) {
     const seconds = now.getSeconds() + now.getMilliseconds() / 1000;
     const minutes = now.getMinutes() + seconds / 60;
     const hours = (now.getHours() % 12) + minutes / 60;
 
-    // ВАЖНО: −90° компенсирует горизонтальное положение стрелок в CSS.
     pivots.seconds.style.setProperty("--angle", seconds * 6 - 90 + "deg");
     pivots.minutes.style.setProperty("--angle", minutes * 6 - 90 + "deg");
     pivots.hours.style.setProperty("--angle", hours * 30 - 90 + "deg");
   }
 
-  // Обновляет электронное табло и дату
   function renderDigital(now) {
     digital.hours.textContent = pad2(now.getHours());
     digital.minutes.textContent = pad2(now.getMinutes());
@@ -210,7 +273,6 @@
 
   /* ================================= ЗВУК ================================ */
 
-  // Тиканье: один «тик» в секунду, если звук включён и разрешён
   function playTick() {
     if (!state.soundOn) return;
     if (document.hidden) return;
@@ -219,36 +281,25 @@
       tickSound.currentTime = 0;
       const attempt = tickSound.play();
       if (attempt && typeof attempt.catch === "function") {
-        attempt.catch(function () {
-          // Браузер не разрешил — ничего страшного, попробуем после клика
-        });
+        attempt.catch(() => {});
       }
     } catch (error) {
-      /* звук недоступен — просто пропускаем */
+      /* пропускаем */
     }
   }
 
-  // Запуск праздничной мелодии (звучит по кругу, пока идёт шоу).
-  // ВАЖНО: НЕ проверяем state.unlocked — пусть браузер сам решает.
-  // Если запретит — поймаем ошибку в catch и запомним, что нужен клик.
   function startGreetingMusic() {
     if (!state.soundOn) return;
 
     try {
       greetingSound.loop = true;
-      try {
-        greetingSound.currentTime = 0;
-      } catch (e) {
-        /* не критично, если не удалось сбросить позицию */
-      }
+      try { greetingSound.currentTime = 0; } catch (e) {}
 
       const attempt = greetingSound.play();
       if (attempt && typeof attempt.then === "function") {
         attempt
-          .then(function () {
-            console.log("🎵 Праздничная музыка запущена");
-          })
-          .catch(function (err) {
+          .then(() => console.log("🎵 Праздничная музыка запущена"))
+          .catch((err) => {
             console.warn(
               "🎵 Музыка заблокирована браузером (" + (err && err.name) + "). " +
               "Кликните по странице — попробуем ещё раз."
@@ -262,49 +313,40 @@
     }
   }
 
-  // Остановка праздничной мелодии
   function stopGreetingMusic() {
     try {
       greetingSound.pause();
       greetingSound.currentTime = 0;
       greetingSound.loop = false;
-    } catch (error) {
-      /* ничего страшного */
-    }
+    } catch (error) {}
   }
 
-  // «Разблокировка» звука после первого касания/клика/нажатия клавиши
   function unlockAudio() {
     if (state.unlocked) return;
     state.unlocked = true;
 
     if (hintEl) hintEl.classList.add("is-hidden");
 
-    // Короткий «холостой» запуск тиканья: браузер понимает, что звук разрешён
     if (state.soundOn) {
       try {
         const attempt = tickSound.play();
         if (attempt && typeof attempt.then === "function") {
           attempt
-            .then(function () {
+            .then(() => {
               tickSound.pause();
               tickSound.currentTime = 0;
             })
-            .catch(function () {});
+            .catch(() => {});
         } else {
           tickSound.pause();
           tickSound.currentTime = 0;
         }
-      } catch (error) {
-        /* ничего страшного */
-      }
+      } catch (error) {}
     }
 
-    // Если прямо сейчас идёт шоу — запускаем музыку
     if (state.festive) startGreetingMusic();
   }
 
-  // Обновляет иконку и подписи кнопки звука
   function updateSoundButton() {
     soundToggleEl.textContent = state.soundOn ? "🔊" : "🔇";
     soundToggleEl.setAttribute("aria-pressed", String(state.soundOn));
@@ -314,7 +356,6 @@
     soundToggleEl.setAttribute("aria-label", label);
   }
 
-  // Переключатель звука
   function toggleSound() {
     state.soundOn = !state.soundOn;
     updateSoundButton();
@@ -324,7 +365,6 @@
       return;
     }
 
-    // Включаем обратно
     if (!state.unlocked) {
       unlockAudio();
     } else if (state.festive) {
@@ -334,9 +374,6 @@
 
   /* ============================ НОВОГОДНИЙ РЕЖИМ ========================= */
 
-  // Окно Нового года: 1 января, ровно 5 минут с полуночи
-  // (00:00:00 – 00:04:59 по локальному времени устройства).
-  // Плюс ручной запуск из консоли (state.forcedUntil).
   function isNewYearWindow(now) {
     if (Date.now() < state.forcedUntil) return true;
 
@@ -348,7 +385,6 @@
     );
   }
 
-  // Включает/выключает праздничный режим по текущему времени
   function updateNewYearMode(now) {
     const inWindow = isNewYearWindow(now);
 
@@ -358,6 +394,7 @@
       bodyEl.classList.remove("everyday");
       Celebration.start();
       startGreetingMusic();
+      undimScreen(); // во время шоу не затемняем
     } else if (!inWindow && state.festive) {
       state.festive = false;
       bodyEl.classList.remove("festive");
@@ -369,7 +406,6 @@
 
   /* ================================ СНЕГ ================================= */
 
-  // Создаёт декоративные снежинки (если пользователь не против анимации)
   function createSnow() {
     const layer = document.querySelector(".bg-snow");
     if (!layer) return;
@@ -399,9 +435,6 @@
 
   /* ===================== ПРАЗДНИЧНОЕ ШОУ: ФЕЙЕРВЕРК + КОНФЕТТИ =========== */
 
-  // Рисует на <canvas> ПОД сценой с часами (z-index: 1).
-  // Ракеты взлетают снизу, взрываются в светящиеся искры; с неба падает
-  // конфетти. Всё на requestAnimationFrame с ограничением частиц.
   const Celebration = (function () {
     const canvas = document.getElementById("fxCanvas");
     const ctx = canvas && canvas.getContext ? canvas.getContext("2d") : null;
@@ -412,7 +445,6 @@
     );
 
     const COLORS = ["#ffd166", "#ff6b8b", "#59e6ff", "#a78bfa", "#7df59a", "#ff9f5a", "#ffffff"];
-
     const MAX_SPARKS = 800;
     const MAX_CONFETTI = 130;
     const MAX_ROCKETS = 5;
@@ -655,6 +687,17 @@
       renderDigital(now);
       if (!state.festive) playTick();
       updateNewYearMode(now);
+
+      // Последняя минута старого года (31 декабря, 23:59) —
+      // принудительно снимаем затемнение, чтобы экран был ярким
+      if (
+        now.getMonth() === 11 && // декабрь
+        now.getDate() === 31 &&
+        now.getHours() === 23 &&
+        now.getMinutes() === 59
+      ) {
+        undimScreen();
+      }
     }
   }
 
@@ -676,7 +719,7 @@
     state.forcedUntil = Date.now() + mins * 60000;
 
     if (state.forcedTimer) clearTimeout(state.forcedTimer);
-    state.forcedTimer = setTimeout(function () {
+    state.forcedTimer = setTimeout(() => {
       updateNewYearMode(new Date());
     }, mins * 60000 + 60);
 
@@ -698,7 +741,6 @@
     console.log("🎄 New Year show остановлен.");
   };
 
-  // Отладочный помощник: NYSHOW.debug()
   window.NYSHOW = {
     state: state,
     start: window.startNewYearShow,
@@ -711,6 +753,7 @@
       console.log("unlocked:", state.unlocked);
       console.log("festive:", state.festive);
       console.log("forcedUntil:", state.forcedUntil ? new Date(state.forcedUntil) : "—");
+      console.log("wakeLock active:", !!wakeLock && !wakeLock.released);
       console.log("greetingSound:", greetingSound);
       if (greetingSound) {
         console.log("  readyState:", greetingSound.readyState, "(4 = готово)");
@@ -718,8 +761,6 @@
         console.log("  loop:", greetingSound.loop);
         console.log("  currentTime:", greetingSound.currentTime);
         console.log("  error:", greetingSound.error);
-      } else {
-        console.error("greetingSound = null — проверьте <audio id='greetingSound'> в index.html");
       }
     },
   };
@@ -742,10 +783,6 @@
     document.addEventListener("keydown", onFirstGesture);
   }
 
-  // Страховка: любой последующий клик по странице — если музыка должна
-  // играть (state.festive), звук включён, но она на паузе — пробуем снова.
-  // Это спасает, если браузер изначально заблокировал play() и «не запомнил»
-  // первый жест.
   function bindMusicRetry() {
     function retryPlay() {
       if (!state.festive) return;
@@ -765,6 +802,14 @@
     createSnow();
     updateSoundButton();
 
+    // Создаём оверлей для затемнения и планируем первое затемнение
+    ensureDimOverlay();
+    scheduleDim();
+
+    // Запрашиваем блокировку экрана
+    requestWakeLock();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
     const now = new Date();
     renderHands(now);
     renderDigital(now);
@@ -777,11 +822,11 @@
 
     window.requestAnimationFrame(frame);
 
-    window.setInterval(function () {
+    window.setInterval(() => {
       tick(new Date());
     }, 1000);
 
-    document.addEventListener("visibilitychange", function () {
+    document.addEventListener("visibilitychange", () => {
       if (!document.hidden) tick(new Date());
     });
   }

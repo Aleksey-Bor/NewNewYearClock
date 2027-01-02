@@ -3,19 +3,11 @@
    ----------------------------------------------------------------------------
    ВАЖНО: стили самих часов (.clock, .clock_face, .tick, .clock_number,
    .brand, .hand, .clock_cap, .clock-slot, .stage) — ОРИГИНАЛЬНЫЕ,
-   без изменений. Меняется ТОЛЬКО слой празднования:
-     — убран .bg-fireworks (gif) — вместо него canvas
-     — .congratulation — теперь position: fixed сверху (не сдвигает часы)
-     — добавлен .fx-canvas — фейерверк ПОД сценой (z-index: 1)
-   ----------------------------------------------------------------------------
-   ПРАВКА: электронное табло больше не «дёргается» при смене цифр.
-   Каждая группа цифр (.digital__part) и двоеточие (.digital__sep) имеют
-   фиксированную ширину в ch, поэтому ширина строки времени всегда одинакова,
-   независимо от того, какие цифры отображаются (1, 11, 00 и т.д.).
+   без изменений. Меняется ТОЛЬКО слой празднования и добавляется оверлей
+   затемнения (.dim-overlay).
    ========================================================================== */
 
 /* ------------------------------- ШРИФТЫ --------------------------------- */
-/* Файлы лежат в assets/ и не изменяются */
 @font-face {
   font-family: "Digit";
   src: url("./assets/DS-DIGIB.TTF") format("truetype");
@@ -30,21 +22,17 @@
 
 /* ----------------------------- ПЕРЕМЕННЫЕ ------------------------------- */
 :root {
-  /* Диаметр циферблата: адаптивный, ограничен разумными пределами */
   --clock-size: clamp(230px, 66vmin, 430px);
 
-  /* Палитра */
   --ink: #eaf1ff;
   --muted: rgba(234, 241, 255, 0.58);
   --gold: #ffd166;
   --accent: #ff3b5c;
   --cyan: #59e6ff;
 
-  /* «Стекло» */
   --glass: rgba(255, 255, 255, 0.06);
   --glass-border: rgba(255, 255, 255, 0.14);
 
-  /* Шрифты */
   --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-digit: "Digit", "Courier New", monospace;
   --font-festive: "NewYear", "Digit", cursive;
@@ -80,6 +68,23 @@ body {
   display: none !important;
 }
 
+/* --------------------------- ОВЕРЛЕЙ ЗАТЕМНЕНИЯ -------------------------- */
+/* Создаётся динамически в script.js. Полупрозрачный чёрный слой поверх всего,
+   плавно появляется при бездействии и исчезает при взаимодействии. */
+.dim-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30; /* выше часов, но ниже подсказки? Подсказка z-index 25 — оверлей выше */
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+
+.dim-overlay.is-dimmed {
+  opacity: 0.35; /* степень затемнения (совпадает с DIM_OPACITY в JS) */
+}
+
 /* --------------------------- ФОНОВЫЕ СЛОИ ------------------------------- */
 .bg {
   position: fixed;
@@ -89,7 +94,6 @@ body {
   pointer-events: none;
 }
 
-/* Звёздное небо (чистый CSS, без картинок) */
 .bg-stars {
   position: absolute;
   inset: -10%;
@@ -109,7 +113,6 @@ body {
   to   { opacity: .9; }
 }
 
-/* Снежинки (создаются в script.js) */
 .bg-snow {
   position: absolute;
   inset: 0;
@@ -134,7 +137,6 @@ body {
   100% { transform: translate3d(var(--drift, 0px), 112vh, 0); opacity: 0; }
 }
 
-/* Затемнение по краям — чтобы часы читались на любом фоне */
 .bg-vignette {
   position: absolute;
   inset: 0;
@@ -145,8 +147,6 @@ body {
 }
 
 /* -------------------- CANVAS ФЕЙЕРВЕРКА И КОНФЕТТИ --------------------- */
-/* Лежит ПОД сценой (z-index: 1 < 2), поэтому искры не перекрывают часы.
-   Кликов не перехватывает. */
 .fx-canvas {
   position: fixed;
   inset: 0;
@@ -214,8 +214,6 @@ body {
 }
 
 /* ------------------------------- СЦЕНА ---------------------------------- */
-/* Оригинальные стили: часы центрируются, ничего не сдвигает их.
-   Поздравление теперь position: fixed — вне потока. */
 .stage {
   position: relative;
   z-index: 2;
@@ -239,8 +237,6 @@ body {
 }
 
 /* --------------------------- ПОЗДРАВЛЕНИЕ ------------------------------- */
-/* position: fixed сверху — НЕ сдвигает и НЕ масштабирует часы.
-   Размеры адаптивные (clamp), на низких экранах — компактный вид. */
 .congratulation {
   position: fixed;
   top: clamp(16px, 6vh, 80px);
@@ -272,7 +268,6 @@ body.festive .congratulation {
   gap: clamp(2px, 0.8vmin, 8px);
 }
 
-/* «Переливающийся» золотой заголовок */
 .congratulation__title {
   font-family: var(--font-festive);
   font-size: clamp(28px, 7vmin, 68px);
@@ -333,7 +328,6 @@ body.festive .congratulation {
     inset 0 0 0 calc(var(--clock-size) * 0.012) rgba(255, 255, 255, .04);
 }
 
-/* Декоративное золотое кольцо между цифрами и рисками */
 .clock_face::after {
   content: "";
   position: absolute;
@@ -343,7 +337,6 @@ body.festive .congratulation {
   pointer-events: none;
 }
 
-/* Минутные и часовые риски */
 .tick {
   position: absolute;
   left: 50%;
@@ -363,7 +356,6 @@ body.festive .congratulation {
   box-shadow: 0 0 10px rgba(255, 209, 102, .55);
 }
 
-/* Цифры 12 / 3 / 6 / 9 */
 .clock_number {
   position: absolute;
   left: 50%;
@@ -381,7 +373,6 @@ body.festive .congratulation {
   pointer-events: none;
 }
 
-/* Бренд-ссылка «New Year show» */
 .brand {
   position: absolute;
   left: 50%;
@@ -422,7 +413,6 @@ body.festive .congratulation {
   text-shadow: 0 0 10px rgba(255, 59, 92, .8);
 }
 
-/* Стрелки: «пивот» в центре вращается, стрелка лежит внутри */
 .pivot {
   position: absolute;
   left: 50%;
@@ -470,7 +460,6 @@ body.festive .congratulation {
   box-shadow: 0 0 14px rgba(255, 59, 92, .75);
 }
 
-/* Центральная ось */
 .clock_cap {
   position: absolute;
   left: 50%;
@@ -504,10 +493,6 @@ body.festive .congratulation {
   box-shadow: 0 14px 40px rgba(0, 0, 0, .4);
 }
 
-/* Время: три группы по 2 знака + два двоеточия по 1 знаку.
-   Каждый элемент — фиксированной ширины, поэтому строка времени ВСЕГДА
-   шириной ровно 8ch (+ gap), независимо от отображаемых цифр.
-   Это устраняет «дёрганье» при смене, например, 11 → 12. */
 .digital__time {
   display: flex;
   align-items: baseline;
@@ -516,27 +501,24 @@ body.festive .congratulation {
   font-family: var(--font-digit);
   font-size: clamp(22px, 5.6vmin, 38px);
   line-height: 1;
-  letter-spacing: 0;             /* без letter-spacing — ширина стабильна */
+  letter-spacing: 0;
   color: #f0f8ff;
   text-shadow:
     0 0 12px rgba(89, 230, 255, .7),
     0 0 30px rgba(89, 230, 255, .25);
-  /* табличные (моноширинные) цифры, если шрифт это поддерживает */
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
 
-/* Каждая группа цифр (часы / минуты / секунды) — ровно 2 знака */
 .digital__part {
   display: inline-block;
-  flex: 0 0 auto;      /* flex не сжимает и не растягивает */
-  width: 2ch;          /* фиксированная ширина: ровно два знака */
+  flex: 0 0 auto;
+  width: 2ch;
   text-align: center;
   letter-spacing: 0;
   white-space: nowrap;
 }
 
-/* Двоеточие — ровно 1 знак */
 .digital__sep {
   display: inline-block;
   flex: 0 0 auto;
@@ -552,7 +534,6 @@ body.festive .congratulation {
   50%, 100% { opacity: .3; }
 }
 
-/* Дата — фиксируем высоту, чтобы блок не прыгал по вертикали */
 .digital__date {
   min-height: 1.4em;
   font-size: clamp(11px, 2.2vmin, 13px);
@@ -680,7 +661,6 @@ body.instruction_page {
   color: #fff;
 }
 
-/* Инлайн-код (команды консоли) */
 .instruction_list code {
   padding: 1px 6px;
   border-radius: 6px;
@@ -700,7 +680,6 @@ body.instruction_page {
   margin-top: 22px;
 }
 
-/* Кнопки на странице инструкции */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -742,7 +721,6 @@ body.instruction_page {
 
 /* --------------------------- АДАПТИВНОСТЬ ------------------------------ */
 
-/* Низкие экраны — уменьшаем часы (как в оригинале) и поздравление */
 @media (max-height: 660px) {
   :root {
     --clock-size: clamp(190px, 56vmin, 340px);
@@ -758,7 +736,6 @@ body.instruction_page {
   }
 }
 
-/* Совсем низкие экраны (телефон в ландшафте) */
 @media (max-height: 520px) {
   :root {
     --clock-size: clamp(160px, 46vmin, 260px);
@@ -770,8 +747,6 @@ body.instruction_page {
   }
 }
 
-/* Поздравление — компактный вид на коротких экранах.
-   Важно: часы НЕ масштабируются, надпись просто «ужимается» в свободном месте над ними. */
 @media (max-height: 500px) {
   .congratulation {
     top: max(4px, env(safe-area-inset-top));
@@ -790,7 +765,6 @@ body.instruction_page {
   }
 }
 
-/* Уважение к настройке «уменьшить движение» */
 @media (prefers-reduced-motion: reduce) {
   .bg-stars,
   .hint,
