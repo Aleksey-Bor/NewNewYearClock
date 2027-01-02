@@ -2,11 +2,16 @@
    New Year show — стили
    ----------------------------------------------------------------------------
    ВАЖНО: стили самих часов (.clock, .clock_face, .tick, .clock_number,
-   .brand, .hand, .clock_cap, .digital, .clock-slot, .stage) — ОРИГИНАЛЬНЫЕ,
+   .brand, .hand, .clock_cap, .clock-slot, .stage) — ОРИГИНАЛЬНЫЕ,
    без изменений. Меняется ТОЛЬКО слой празднования:
      — убран .bg-fireworks (gif) — вместо него canvas
      — .congratulation — теперь position: fixed сверху (не сдвигает часы)
      — добавлен .fx-canvas — фейерверк ПОД сценой (z-index: 1)
+   ----------------------------------------------------------------------------
+   ПРАВКА: электронное табло больше не «дёргается» при смене цифр.
+   Каждая группа цифр (.digital__part) и двоеточие (.digital__sep) имеют
+   фиксированную ширину в ch, поэтому ширина строки времени всегда одинакова,
+   независимо от того, какие цифры отображаются (1, 11, 00 и т.д.).
    ========================================================================== */
 
 /* ------------------------------- ШРИФТЫ --------------------------------- */
@@ -499,21 +504,45 @@ body.festive .congratulation {
   box-shadow: 0 14px 40px rgba(0, 0, 0, .4);
 }
 
+/* Время: три группы по 2 знака + два двоеточия по 1 знаку.
+   Каждый элемент — фиксированной ширины, поэтому строка времени ВСЕГДА
+   шириной ровно 8ch (+ gap), независимо от отображаемых цифр.
+   Это устраняет «дёрганье» при смене, например, 11 → 12. */
 .digital__time {
   display: flex;
   align-items: baseline;
+  justify-content: center;
   gap: 0.06em;
   font-family: var(--font-digit);
   font-size: clamp(22px, 5.6vmin, 38px);
   line-height: 1;
-  letter-spacing: 0.06em;
+  letter-spacing: 0;             /* без letter-spacing — ширина стабильна */
   color: #f0f8ff;
   text-shadow:
     0 0 12px rgba(89, 230, 255, .7),
     0 0 30px rgba(89, 230, 255, .25);
+  /* табличные (моноширинные) цифры, если шрифт это поддерживает */
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
 }
 
+/* Каждая группа цифр (часы / минуты / секунды) — ровно 2 знака */
+.digital__part {
+  display: inline-block;
+  flex: 0 0 auto;      /* flex не сжимает и не растягивает */
+  width: 2ch;          /* фиксированная ширина: ровно два знака */
+  text-align: center;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+/* Двоеточие — ровно 1 знак */
 .digital__sep {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 1ch;
+  text-align: center;
+  letter-spacing: 0;
   color: var(--gold);
   animation: blink 1s steps(1, end) infinite;
 }
@@ -523,11 +552,15 @@ body.festive .congratulation {
   50%, 100% { opacity: .3; }
 }
 
+/* Дата — фиксируем высоту, чтобы блок не прыгал по вертикали */
 .digital__date {
+  min-height: 1.4em;
   font-size: clamp(11px, 2.2vmin, 13px);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
 }
 
 /* ------------------------------- ПОДСКАЗКА ------------------------------ */

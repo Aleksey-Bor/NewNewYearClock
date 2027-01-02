@@ -13,6 +13,7 @@
      6. Даёт консольные команды для теста:
           startNewYearShow(минуты)  — запустить шоу вручную
           stopNewYearShow()         — остановить досрочно
+          NYSHOW.debug()            — вывести состояние в консоль
    ========================================================================== */
 
 (function () {
@@ -65,7 +66,7 @@
       month: "long",
     });
   } catch (error) {
-    dateFormatter = null; // очень старые браузеры — обойдёмся без Intl
+    dateFormatter = null;
   }
 
   /* ============================ ВСПОМОГАТЕЛЬНОЕ ========================== */
@@ -211,33 +212,53 @@
 
   // Тиканье: один «тик» в секунду, если звук включён и разрешён
   function playTick() {
-    if (!state.soundOn || !state.unlocked) return;
+    if (!state.soundOn) return;
     if (document.hidden) return;
 
     try {
       tickSound.currentTime = 0;
       const attempt = tickSound.play();
       if (attempt && typeof attempt.catch === "function") {
-        attempt.catch(function () {});
+        attempt.catch(function () {
+          // Браузер не разрешил — ничего страшного, попробуем после клика
+        });
       }
     } catch (error) {
       /* звук недоступен — просто пропускаем */
     }
   }
 
-  // Запуск праздничной мелодии (звучит по кругу, пока идёт шоу)
+  // Запуск праздничной мелодии (звучит по кругу, пока идёт шоу).
+  // ВАЖНО: НЕ проверяем state.unlocked — пусть браузер сам решает.
+  // Если запретит — поймаем ошибку в catch и запомним, что нужен клик.
   function startGreetingMusic() {
-    if (!state.soundOn || !state.unlocked) return;
+    if (!state.soundOn) return;
 
     try {
       greetingSound.loop = true;
-      greetingSound.currentTime = 0;
+      try {
+        greetingSound.currentTime = 0;
+      } catch (e) {
+        /* не критично, если не удалось сбросить позицию */
+      }
+
       const attempt = greetingSound.play();
-      if (attempt && typeof attempt.catch === "function") {
-        attempt.catch(function () {});
+      if (attempt && typeof attempt.then === "function") {
+        attempt
+          .then(function () {
+            console.log("🎵 Праздничная музыка запущена");
+          })
+          .catch(function (err) {
+            console.warn(
+              "🎵 Музыка заблокирована браузером (" + (err && err.name) + "). " +
+              "Кликните по странице — попробуем ещё раз."
+            );
+          });
+      } else {
+        console.log("🎵 Праздничная музыка запущена");
       }
     } catch (error) {
-      /* звук недоступен — просто пропускаем */
+      console.error("🎵 Ошибка запуска музыки:", error);
     }
   }
 
@@ -259,6 +280,7 @@
 
     if (hintEl) hintEl.classList.add("is-hidden");
 
+    // Короткий «холостой» запуск тиканья: браузер понимает, что звук разрешён
     if (state.soundOn) {
       try {
         const attempt = tickSound.play();
@@ -278,6 +300,7 @@
       }
     }
 
+    // Если прямо сейчас идёт шоу — запускаем музыку
     if (state.festive) startGreetingMusic();
   }
 
@@ -301,6 +324,7 @@
       return;
     }
 
+    // Включаем обратно
     if (!state.unlocked) {
       unlockAudio();
     } else if (state.festive) {
@@ -660,7 +684,7 @@
 
     console.log(
       "🎄 New Year show запущен на " + mins + " мин." +
-      (state.unlocked ? "" : " Кликните по странице, чтобы включились звуки.")
+      (state.unlocked ? "" : " Кликните по странице, чтобы включилась музыка.")
     );
   };
 
@@ -672,6 +696,32 @@
     }
     updateNewYearMode(new Date());
     console.log("🎄 New Year show остановлен.");
+  };
+
+  // Отладочный помощник: NYSHOW.debug()
+  window.NYSHOW = {
+    state: state,
+    start: window.startNewYearShow,
+    stop: window.stopNewYearShow,
+    playMusic: startGreetingMusic,
+    stopMusic: stopGreetingMusic,
+    debug: function () {
+      console.log("=== NYSHOW debug ===");
+      console.log("soundOn:", state.soundOn);
+      console.log("unlocked:", state.unlocked);
+      console.log("festive:", state.festive);
+      console.log("forcedUntil:", state.forcedUntil ? new Date(state.forcedUntil) : "—");
+      console.log("greetingSound:", greetingSound);
+      if (greetingSound) {
+        console.log("  readyState:", greetingSound.readyState, "(4 = готово)");
+        console.log("  paused:", greetingSound.paused);
+        console.log("  loop:", greetingSound.loop);
+        console.log("  currentTime:", greetingSound.currentTime);
+        console.log("  error:", greetingSound.error);
+      } else {
+        console.error("greetingSound = null — проверьте <audio id='greetingSound'> в index.html");
+      }
+    },
   };
 
   /* ============================ СТАРТ ПРИЛОЖЕНИЯ ========================= */
@@ -692,6 +742,24 @@
     document.addEventListener("keydown", onFirstGesture);
   }
 
+  // Страховка: любой последующий клик по странице — если музыка должна
+  // играть (state.festive), звук включён, но она на паузе — пробуем снова.
+  // Это спасает, если браузер изначально заблокировал play() и «не запомнил»
+  // первый жест.
+  function bindMusicRetry() {
+    function retryPlay() {
+      if (!state.festive) return;
+      if (!state.soundOn) return;
+      if (!greetingSound) return;
+      if (!greetingSound.paused) return;
+      startGreetingMusic();
+    }
+
+    document.addEventListener("pointerdown", retryPlay, { passive: true });
+    document.addEventListener("touchstart", retryPlay, { passive: true });
+    document.addEventListener("keydown", retryPlay);
+  }
+
   function init() {
     buildClock();
     createSnow();
@@ -705,6 +773,7 @@
 
     soundToggleEl.addEventListener("click", toggleSound);
     bindFirstGesture();
+    bindMusicRetry();
 
     window.requestAnimationFrame(frame);
 

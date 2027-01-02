@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- ============================================================
+       Иконка приложения New Year show.
+       Полноразмерный фон (maskable-safe: контент в центральных 80%),
+       циферблат в стиле приложения, стрелки в классической позе 10:10.
+       ============================================================ -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="30%" r="85%">
+      <stop offset="0%" stop-color="#1a2c66"/>
+      <stop offset="55%" stop-color="#0b1638"/>
+      <stop offset="100%" stop-color="#04070f"/>
+    </radialGradient>
+    <radialGradient id="face" cx="35%" cy="25%" r="75%">
+      <stop offset="0%" stop-color="#2c4d94"/>
+      <stop offset="55%" stop-color="#0c1734"/>
+      <stop offset="100%" stop-color="#050a18"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff2c9"/>
+      <stop offset="100%" stop-color="#ffd166"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Фон на весь квадрат (для maskable-иконок) -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+
+  <!-- Циферблат (в safe-zone: 360px диаметр < 410px) -->
+  <circle cx="256" cy="256" r="180" fill="url(#face)"/>
+  <circle cx="256" cy="256" r="180" fill="none" stroke="url(#gold)" stroke-opacity="0.35" stroke-width="4"/>
+
+  <!-- Часовые риски 12 / 3 / 6 / 9 -->
+  <g stroke="url(#gold)" stroke-width="10" stroke-linecap="round">
+    <line x1="256" y1="96"  x2="256" y2="126"/>
+    <line x1="416" y1="256" x2="386" y2="256"/>
+    <line x1="256" y1="416" x2="256" y2="386"/>
+    <line x1="96"  y1="256" x2="126" y2="256"/>
+  </g>
+
+  <!-- Часовая стрелка (~10) -->
+  <line x1="256" y1="256" x2="150" y2="181" stroke="#ffffff" stroke-width="14" stroke-linecap="round"/>
+  <!-- Минутная стрелка (~2) -->
+  <line x1="256" y1="256" x2="390" y2="178" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+  <!-- Секундная стрелка (на 12) -->
+  <line x1="256" y1="256" x2="256" y2="86"  stroke="#ff3b5c" stroke-width="6"  stroke-linecap="round"/>
+
+  <!-- Центральная ось -->
+  <circle cx="256" cy="256" r="16" fill="#ffffff"/>
+  <circle cx="256" cy="256" r="8"  fill="url(#gold)"/>
+</svg>

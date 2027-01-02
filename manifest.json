@@ -1,0 +1,22 @@
+{
+  "name": "New Year show — новогодние часы",
+  "short_name": "New Year show",
+  "description": "Новогодние часы с праздничным шоу в полночь: салют, конфетти, поздравление и музыка.",
+  "lang": "ru",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#04070f",
+  "background_color": "#04070f",
+  "categories": ["utilities", "entertainment"],
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

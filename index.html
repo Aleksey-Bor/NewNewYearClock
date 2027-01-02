@@ -7,7 +7,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#04070f" />
   <meta name="description" content="New Year show — новогодние часы с праздничным сюрпризом в полночь." />
+
+  <!-- ===== PWA: манифест и мета-теги для установки как приложение ===== -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="application-name" content="New Year show" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="New Year show" />
+
+  <!-- Иконки: SVG — для современных браузеров, ICO — как fallback -->
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
   <link rel="shortcut icon" href="./assets/favicon.ico" type="image/x-icon" />
+
   <link rel="stylesheet" href="./style.css" />
   <title>New Year show — новогодние часы</title>
 </head>
@@ -63,6 +75,22 @@
   <audio id="greetingSound" src="./assets/songs.mp3" preload="auto"></audio>
 
   <script src="./script.js"></script>
+
+  <!-- ===== РЕГИСТРАЦИЯ SERVICE WORKER (нужна для установки как приложение) ===== -->
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker
+          .register("./sw.js")
+          .then(function () {
+            console.log("✅ Service Worker зарегистрирован");
+          })
+          .catch(function (err) {
+            console.warn("⚠️ Service Worker не зарегистрирован:", err);
+          });
+      });
+    }
+  </script>
 </body>
 
 </html>
