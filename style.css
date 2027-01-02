@@ -1,5 +1,12 @@
 /* ==========================================================================
    New Year show — стили
+   ----------------------------------------------------------------------------
+   ВАЖНО: стили самих часов (.clock, .clock_face, .tick, .clock_number,
+   .brand, .hand, .clock_cap, .digital, .clock-slot, .stage) — ОРИГИНАЛЬНЫЕ,
+   без изменений. Меняется ТОЛЬКО слой празднования:
+     — убран .bg-fireworks (gif) — вместо него canvas
+     — .congratulation — теперь position: fixed сверху (не сдвигает часы)
+     — добавлен .fx-canvas — фейерверк ПОД сценой (z-index: 1)
    ========================================================================== */
 
 /* ------------------------------- ШРИФТЫ --------------------------------- */
@@ -97,20 +104,6 @@ body {
   to   { opacity: .9; }
 }
 
-/* Салют: гифка из assets, проявляется в новогоднем режиме */
-.bg-fireworks {
-  position: absolute;
-  inset: 0;
-  background: url("./assets/fireworks.gif") center / cover no-repeat;
-  opacity: 0;
-  transition: opacity 0.8s ease;
-  filter: brightness(0.85) saturate(1.15);
-}
-
-body.festive .bg-fireworks {
-  opacity: 1;
-}
-
 /* Снежинки (создаются в script.js) */
 .bg-snow {
   position: absolute;
@@ -144,6 +137,18 @@ body.festive .bg-fireworks {
     rgba(4, 7, 15, 0) 0%,
     rgba(4, 7, 15, .45) 72%,
     rgba(4, 7, 15, .88) 100%);
+}
+
+/* -------------------- CANVAS ФЕЙЕРВЕРКА И КОНФЕТТИ --------------------- */
+/* Лежит ПОД сценой (z-index: 1 < 2), поэтому искры не перекрывают часы.
+   Кликов не перехватывает. */
+.fx-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 /* ---------------------------- ВЕРХНЯЯ ПАНЕЛЬ ---------------------------- */
@@ -204,6 +209,8 @@ body.festive .bg-fireworks {
 }
 
 /* ------------------------------- СЦЕНА ---------------------------------- */
+/* Оригинальные стили: часы центрируются, ничего не сдвигает их.
+   Поздравление теперь position: fixed — вне потока. */
 .stage {
   position: relative;
   z-index: 2;
@@ -224,6 +231,72 @@ body.festive .bg-fireworks {
   flex-direction: column;
   align-items: center;
   gap: clamp(12px, 2.4vmin, 22px);
+}
+
+/* --------------------------- ПОЗДРАВЛЕНИЕ ------------------------------- */
+/* position: fixed сверху — НЕ сдвигает и НЕ масштабирует часы.
+   Размеры адаптивные (clamp), на низких экранах — компактный вид. */
+.congratulation {
+  position: fixed;
+  top: clamp(16px, 6vh, 80px);
+  left: 50%;
+  transform: translate(-50%, -10px);
+  z-index: 15;
+  width: max-content;
+  max-width: 92vw;
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.55s ease,
+    transform 0.55s cubic-bezier(.2, .9, .3, 1.15),
+    visibility 0.55s;
+}
+
+body.festive .congratulation {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+.congratulation__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(2px, 0.8vmin, 8px);
+}
+
+/* «Переливающийся» золотой заголовок */
+.congratulation__title {
+  font-family: var(--font-festive);
+  font-size: clamp(28px, 7vmin, 68px);
+  line-height: 1.05;
+  background: linear-gradient(100deg,
+    #ffffff 18%, #ffe9a8 38%, #ffd166 50%, #ffe9a8 62%, #ffffff 82%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: titleShine 2.8s linear infinite;
+  filter:
+    drop-shadow(0 0 16px rgba(255, 209, 102, .55))
+    drop-shadow(0 0 40px rgba(255, 59, 92, .35));
+}
+
+@keyframes titleShine {
+  from { background-position: 220% 0; }
+  to   { background-position: -220% 0; }
+}
+
+.congratulation__sub {
+  font-family: var(--font-ui);
+  font-size: clamp(10px, 2.2vmin, 15px);
+  font-weight: 700;
+  letter-spacing: .34em;
+  text-transform: uppercase;
+  color: var(--gold);
+  text-shadow: 0 0 14px rgba(255, 209, 102, .8);
 }
 
 /* ------------------------------- ЧАСЫ ----------------------------------- */
@@ -457,50 +530,6 @@ body.festive .bg-fireworks {
   color: var(--muted);
 }
 
-/* ----------------------------- ПОЗДРАВЛЕНИЕ ----------------------------- */
-.congratulation {
-  position: fixed;
-  left: 50%;
-  top: 12%;
-  z-index: 30;
-  transform: translate(-50%, -8px) scale(.9);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  max-width: 92vw;
-  font-family: var(--font-festive);
-  font-size: clamp(34px, 10vmin, 88px);
-  line-height: 1.05;
-  text-align: center;
-  color: #fff;
-  text-shadow:
-    0 0 18px rgba(255, 209, 102, .95),
-    0 0 48px rgba(255, 59, 92, .7),
-    0 2px 6px rgba(0, 0, 0, .85);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity .6s ease, transform .6s cubic-bezier(.2, .9, .3, 1.3), visibility .6s;
-}
-
-.congratulation__sub {
-  font-family: var(--font-ui);
-  font-size: clamp(12px, 2.6vmin, 18px);
-  font-weight: 700;
-  letter-spacing: .34em;
-  text-transform: uppercase;
-  color: var(--gold);
-  text-shadow: 0 0 14px rgba(255, 209, 102, .8);
-}
-
-/* Показываем поздравление только в новогоднем режиме */
-body.festive .congratulation {
-  opacity: 1;
-  visibility: visible;
-  transform: translate(-50%, 0) scale(1);
-}
-
 /* ------------------------------- ПОДСКАЗКА ------------------------------ */
 .hint {
   position: fixed;
@@ -618,6 +647,18 @@ body.instruction_page {
   color: #fff;
 }
 
+/* Инлайн-код (команды консоли) */
+.instruction_list code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .1);
+  border: 1px solid var(--glass-border);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .92em;
+  color: #ffe9a8;
+  white-space: nowrap;
+}
+
 .instruction_actions {
   display: flex;
   flex-wrap: wrap;
@@ -668,7 +709,7 @@ body.instruction_page {
 
 /* --------------------------- АДАПТИВНОСТЬ ------------------------------ */
 
-/* Невысокие экраны (ноутбуки, планшеты в ландшафте) */
+/* Низкие экраны — уменьшаем часы (как в оригинале) и поздравление */
 @media (max-height: 660px) {
   :root {
     --clock-size: clamp(190px, 56vmin, 340px);
@@ -677,7 +718,6 @@ body.instruction_page {
   .stage {
     padding-top: 58px;
     padding-bottom: 24px;
-    gap: 10px;
   }
 
   .clock-slot {
@@ -697,17 +737,37 @@ body.instruction_page {
   }
 }
 
+/* Поздравление — компактный вид на коротких экранах.
+   Важно: часы НЕ масштабируются, надпись просто «ужимается» в свободном месте над ними. */
+@media (max-height: 500px) {
+  .congratulation {
+    top: max(4px, env(safe-area-inset-top));
+  }
+
+  .congratulation__title {
+    font-size: clamp(18px, 4.5vmin, 26px);
+  }
+
+  .congratulation__sub {
+    display: none;
+  }
+
+  .congratulation__inner {
+    gap: 0;
+  }
+}
+
 /* Уважение к настройке «уменьшить движение» */
 @media (prefers-reduced-motion: reduce) {
   .bg-stars,
   .hint,
   .digital__sep,
-  .snowflake {
+  .snowflake,
+  .congratulation__title {
     animation: none !important;
   }
 
-  .congratulation,
-  .bg-fireworks {
+  .congratulation {
     transition: none;
   }
 }

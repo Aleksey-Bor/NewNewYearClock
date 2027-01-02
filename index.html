@@ -17,12 +17,15 @@
   <!-- ===== ФОНОВЫЕ СЛОИ (декоративные, не перехватывают клики) ===== -->
   <div class="bg" aria-hidden="true">
     <div class="bg-stars"></div>
-    <!-- Гифка с салютом: плавно проявляется в новогоднем режиме -->
-    <div class="bg-fireworks"></div>
     <!-- Снежинки: создаются в script.js -->
     <div class="bg-snow"></div>
     <div class="bg-vignette"></div>
   </div>
+
+  <!-- ===== CANVAS ДЛЯ ФЕЙЕРВЕРКА И КОНФЕТТИ =====
+       Лежит поверх фона, но ПОД сценой с часами (z-index: 1),
+       поэтому искры не мешают циферблату. Рисует script.js. -->
+  <canvas class="fx-canvas" id="fxCanvas" aria-hidden="true"></canvas>
 
   <!-- ===== ВЕРХНЯЯ ПАНЕЛЬ ===== -->
   <header class="topbar">
@@ -35,17 +38,22 @@
             title="Выключить звук" aria-label="Переключить звук">🔊</button>
   </header>
 
-  <!-- ===== ОСНОВНАЯ СЦЕНА: часы + электронное табло ===== -->
+  <!-- ===== ПОЗДРАВЛЕНИЕ =====
+       position: fixed, вынесено ИЗ сцены, поэтому НЕ сдвигает и не масштабирует часы.
+       Показывается только в новогоднем режиме (body.festive). -->
+  <div class="congratulation" id="congratulation" role="status" aria-live="polite">
+    <div class="congratulation__inner">
+      <span class="congratulation__title">С Новым Годом!</span>
+      <span class="congratulation__sub">New Year show</span>
+    </div>
+  </div>
+
+  <!-- ===== ОСНОВНАЯ СЦЕНА =====
+       Структура и стили — как в оригинале, чтобы дизайн часов не поменялся. -->
   <main class="stage">
     <!-- Сюда script.js вставит часы и электронный циферблат -->
     <div class="clock-slot" id="clockSlot"></div>
   </main>
-
-  <!-- ===== ПОЗДРАВЛЕНИЕ (появляется в новогоднюю ночь) ===== -->
-  <div class="congratulation" id="congratulation" role="status" aria-live="polite">
-    С Новым Годом!
-    <span class="congratulation__sub">New Year show</span>
-  </div>
 
   <!-- ===== ПОДСКАЗКА (исчезает после первого касания) ===== -->
   <p class="hint" id="hint">Нажмите в любом месте, чтобы включить звук</p>
